@@ -1,0 +1,100 @@
+// MediaConvert database schema
+//
+// This schema describes the persistence model for a production deployment.
+// The demo app currently runs on in-memory sample data (see src/lib/*) so it
+// works without a database. To enable persistence:
+//   1. Set DATABASE_URL in .env (see .env.example)
+//   2. npx prisma generate
+//   3. npx prisma db push   (or `migrate dev` for migrations)
+//   4. npx prisma db seed
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Platform {
+  FACEBOOK
+  INSTAGRAM
+  TIKTOK
+  YOUTUBE
+}
+
+enum MediaKind {
+  VIDEO
+  AUDIO
+}
+
+enum AdPlacement {
+  BANNER_TOP
+  BANNER_MIDDLE
+  BANNER_BOTTOM
+  SIDEBAR_DESKTOP
+}
+
+enum AdProvider {
+  ADSENSE
+  NATIVE
+  CUSTOM
+}
+
+/// A single "Convert" submission. One MediaRequest can result in multiple
+/// DownloadEvent rows (one per format the user downloads).
+model MediaRequest {
+  id          String   @id @default(cuid())
+  sourceUrl   String
+  platform    Platform
+  title       String
+  author      String
+  thumbnail   String
+  duration    Int
+  createdAt   DateTime @default(now())
+  ipHash      String?
+
+  downloads   DownloadEvent[]
+
+  @@index([platform, createdAt])
+}
+
+/// A single format download triggered from a result page.
+model DownloadEvent {
+  id             String       @id @default(cuid())
+  mediaRequestId String
+  mediaRequest   MediaRequest @relation(fields: [mediaRequestId], references: [id], onDelete: Cascade)
+  formatId       String
+  formatLabel    String
+  kind           MediaKind
+  container      String
+  quality        String
+  createdAt      DateTime     @default(now())
+
+  @@index([createdAt])
+  @@index([formatLabel])
+}
+
+/// Configurable ad placements managed from /admin/ads.
+model AdSlot {
+  id          String      @id @default(cuid())
+  name        String
+  placement   AdPlacement @unique
+  provider    AdProvider  @default(ADSENSE)
+  code        String      @default("")
+  enabled     Boolean     @default(true)
+  impressions Int         @default(0)
+  clicks      Int         @default(0)
+  updatedAt   DateTime    @updatedAt
+}
+
+/// Messages submitted via the /contact form.
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  message   String
+  createdAt DateTime @default(now())
+  resolved  Boolean  @default(false)
+}
